@@ -130,6 +130,8 @@ export default function Upload() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [dragAudio, setDragAudio] = useState(false);
+  const [dragCover, setDragCover] = useState(false);
   const audioInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
 
@@ -150,12 +152,19 @@ export default function Upload() {
     };
   }, [coverUrl]);
 
+  useEffect(() => {
+    const stop = (e: DragEvent) => e.preventDefault();
+    window.addEventListener("dragover", stop);
+    window.addEventListener("drop", stop);
+    return () => {
+      window.removeEventListener("dragover", stop);
+      window.removeEventListener("drop", stop);
+    };
+  }, []);
+
   const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
 
-  function pickAudio(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
+  function takeAudio(f: File) {
     if (!AUDIO_TYPES.includes(f.type)) {
       return setError(t("Format accepté : MP3 ou M4A.", "Accepted formats: MP3 or M4A."));
     }
@@ -170,10 +179,7 @@ export default function Upload() {
     if (!title) setTitle(f.name.replace(/\.[^.]+$/, "").slice(0, 120));
   }
 
-  function pickCover(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
+  function takeCover(f: File) {
     if (!f.type.startsWith("image/") || f.size > 10 * 1024 * 1024) {
       return setError(
         t("Choisis une image de 10 Mo maximum.", "Choose an image up to 10 MB.")
@@ -182,6 +188,34 @@ export default function Upload() {
     setError("");
     setCover(f);
     setCoverUrl(URL.createObjectURL(f));
+  }
+
+  function pickAudio(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) takeAudio(f);
+  }
+
+  function pickCover(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) takeCover(f);
+  }
+
+  function dropAudio(e: React.DragEvent) {
+    e.preventDefault();
+    setDragAudio(false);
+    if (busy) return;
+    const f = e.dataTransfer.files?.[0];
+    if (f) takeAudio(f);
+  }
+
+  function dropCover(e: React.DragEvent) {
+    e.preventDefault();
+    setDragCover(false);
+    if (busy) return;
+    const f = e.dataTransfer.files?.[0];
+    if (f) takeCover(f);
   }
 
   function reset() {
@@ -313,7 +347,16 @@ export default function Upload() {
         type="button"
         disabled={busy}
         onClick={() => audioInput.current?.click()}
-        className="w-full rounded-xl border border-dashed border-neutral-600 px-4 py-6 text-center"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragAudio(true);
+        }}
+        onDragLeave={() => setDragAudio(false)}
+        onDrop={dropAudio}
+        className={
+          "w-full rounded-xl border border-dashed px-4 py-6 text-center " +
+          (dragAudio ? "border-white bg-neutral-900" : "border-neutral-600")
+        }
       >
         {audio ? (
           <span>
@@ -324,7 +367,12 @@ export default function Upload() {
           </span>
         ) : (
           <span className="text-neutral-300">
-            {t("Choisir le fichier audio (MP3 ou M4A)", "Choose the audio file (MP3 or M4A)")}
+            {dragAudio
+              ? t("Lâche le fichier ici", "Drop the file here")
+              : t(
+                  "Choisir ou glisser le fichier audio (MP3 ou M4A)",
+                  "Choose or drop the audio file (MP3 or M4A)"
+                )}
           </span>
         )}
       </button>
@@ -342,7 +390,16 @@ export default function Upload() {
           type="button"
           disabled={busy}
           onClick={() => coverInput.current?.click()}
-          className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-neutral-600 text-xs text-neutral-400"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragCover(true);
+          }}
+          onDragLeave={() => setDragCover(false)}
+          onDrop={dropCover}
+          className={
+            "flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed text-center text-xs text-neutral-400 " +
+            (dragCover ? "border-white bg-neutral-900" : "border-neutral-600")
+          }
         >
           {coverUrl ? (
             <img src={coverUrl} alt="" className="h-full w-full object-cover" />
@@ -352,8 +409,8 @@ export default function Upload() {
         </button>
         <p className="text-sm text-neutral-400">
           {t(
-            "Pochette carrée conseillée (recadrée automatiquement). Facultatif.",
-            "Square cover recommended (cropped automatically). Optional."
+            "Pochette carrée conseillée (recadrée automatiquement). Tu peux glisser l'image sur le carré. Facultatif.",
+            "Square cover recommended (cropped automatically). You can drop the image on the square. Optional."
           )}
         </p>
       </div>
