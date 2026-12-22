@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
-
-const fr = navigator.language.toLowerCase().startsWith("fr");
-const t = (a: string, b: string) => (fr ? a : b);
+import { t } from "./lang";
+import Upload from "./Upload";
 
 type Profile = {
   username: string;
@@ -12,6 +11,8 @@ type Profile = {
   verification: "none" | "pending" | "verified" | "rejected";
   suspended: boolean;
 };
+
+type Tab = "home" | "upload";
 
 function Logo() {
   return (
@@ -140,7 +141,7 @@ function Message(props: { title: string; text: string }) {
   );
 }
 
-function Home(props: { profile: Profile }) {
+function Home(props: { profile: Profile; onUpload: () => void }) {
   const p = props.profile;
   const name = p.display_name || p.username;
   const badge =
@@ -151,23 +152,27 @@ function Home(props: { profile: Profile }) {
         : t("Artiste", "Artist");
 
   return (
-    <div className="mx-auto flex min-h-full max-w-md flex-col justify-between p-6">
+    <div className="mx-auto flex min-h-full max-w-md flex-col justify-between p-6 pb-28">
       <div className="space-y-8 pt-8">
         <Logo />
         <div className="rounded-2xl bg-[#121212] p-6">
-          <div className="text-sm text-neutral-400">
-            {t("Bienvenue", "Welcome")}
-          </div>
+          <div className="text-sm text-neutral-400">{t("Bienvenue", "Welcome")}</div>
           <div className="mt-1 text-2xl font-bold">{name}</div>
           <div className="text-neutral-400">@{p.username}</div>
           <div className="mt-3 inline-block rounded-full border border-neutral-700 px-3 py-1 text-xs">
             {badge}
           </div>
         </div>
+        <button
+          onClick={props.onUpload}
+          className="w-full rounded-xl bg-white py-3 font-semibold text-black"
+        >
+          {t("Envoyer un titre", "Upload a track")}
+        </button>
         <p className="text-center text-neutral-400">
           {t(
-            "Ton Studio est en construction. Bientôt : envoyer tes titres, gérer tes premières et tes lives, voir tes statistiques.",
-            "Your Studio is being built. Coming soon: upload tracks, manage premieres and lives, see your stats."
+            "Bientôt : albums, premières, lives, statistiques.",
+            "Coming soon: albums, premieres, lives, stats."
           )}
         </p>
       </div>
@@ -181,11 +186,40 @@ function Home(props: { profile: Profile }) {
   );
 }
 
+function NavBar(props: { tab: Tab; onTab: (t: Tab) => void }) {
+  const items: { id: Tab; label: string }[] = [
+    { id: "home", label: t("Accueil", "Home") },
+    { id: "upload", label: t("Envoyer", "Upload") },
+  ];
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-800 bg-black"
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+    >
+      <div className="mx-auto flex max-w-md">
+        {items.map((it) => (
+          <button
+            key={it.id}
+            onClick={() => props.onTab(it.id)}
+            className={
+              "flex-1 py-4 text-sm font-semibold " +
+              (props.tab === it.id ? "text-white" : "text-neutral-500")
+            }
+          >
+            {it.label}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const [tab, setTab] = useState<Tab>("home");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -268,5 +302,14 @@ export default function App() {
     );
   }
 
-  return <Home profile={profile} />;
+  return (
+    <>
+      {tab === "home" ? (
+        <Home profile={profile} onUpload={() => setTab("upload")} />
+      ) : (
+        <Upload />
+      )}
+      <NavBar tab={tab} onTab={setTab} />
+    </>
+  );
 }
