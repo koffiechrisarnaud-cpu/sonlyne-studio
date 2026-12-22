@@ -334,3 +334,126 @@ export default function Upload() {
             "Fichier lourd : garde l'écran allumé et une bonne connexion pendant l'envoi.",
             "Large file: keep the screen on and a good connection during the upload."
           )}
+        </p>
+      )}
+
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => coverInput.current?.click()}
+          className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-neutral-600 text-xs text-neutral-400"
+        >
+          {coverUrl ? (
+            <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            t("Pochette", "Cover")
+          )}
+        </button>
+        <p className="text-sm text-neutral-400">
+          {t(
+            "Pochette carrée conseillée (recadrée automatiquement). Facultatif.",
+            "Square cover recommended (cropped automatically). Optional."
+          )}
+        </p>
+      </div>
+
+      <input
+        className={field}
+        maxLength={120}
+        placeholder={t("Titre", "Title")}
+        value={title}
+        disabled={busy}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+
+      <select
+        className={field}
+        value={genre}
+        disabled={busy}
+        onChange={(e) => setGenre(e.target.value)}
+      >
+        <option value="">{t("Catégorie…", "Category…")}</option>
+        {genres.map((g) => (
+          <option key={g.id} value={g.id}>
+            {fr ? g.name_fr : g.name_en}
+          </option>
+        ))}
+      </select>
+
+      <textarea
+        className={field}
+        rows={3}
+        maxLength={500}
+        placeholder={t("Description (facultatif)", "Description (optional)")}
+        value={desc}
+        disabled={busy}
+        onChange={(e) => setDesc(e.target.value)}
+      />
+
+      <select
+        className={field}
+        value={license}
+        disabled={busy}
+        onChange={(e) => setLicense(e.target.value)}
+      >
+        {licenses.map((l) => (
+          <option key={l.id} value={l.id}>
+            {fr ? l.fr : l.en}
+          </option>
+        ))}
+      </select>
+
+      <label className="flex items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={download}
+          disabled={busy}
+          onChange={(e) => setDownload(e.target.checked)}
+        />
+        {t("Autoriser le téléchargement", "Allow download")}
+      </label>
+
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={rights}
+          disabled={busy}
+          onChange={(e) => setRights(e.target.checked)}
+        />
+        <span>
+          {t(
+            "Je confirme détenir tous les droits sur ce titre (musique, paroles, enregistrement).",
+            "I confirm I hold all the rights to this track (music, lyrics, recording)."
+          )}
+        </span>
+      </label>
+
+      {busy && (
+        <div className="space-y-2">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-800">
+            <div
+              className="h-full bg-white transition-all"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="text-sm text-neutral-300">
+            {msg} {progress > 0 && progress < 100 ? `${progress} %` : ""}
+          </p>
+        </div>
+      )}
+      {!busy && msg && <p className="text-sm text-green-400">{msg}</p>}
+      {error && <p className="whitespace-pre-line text-sm text-red-400">{error}</p>}
+
+      <button
+        type="button"
+        disabled={busy}
+        onClick={submit}
+        className="w-full rounded-xl bg-white py-3 font-semibold text-black disabled:opacity-50"
+      >
+        {busy ? "…" : t("Publier", "Publish")}
+      </button>
+    </div>
+  );
+}
