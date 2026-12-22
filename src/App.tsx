@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { t } from "./lang";
 import Upload from "./Upload";
+import MyContent from "./MyContent";
 
 type Profile = {
   username: string;
@@ -12,7 +13,7 @@ type Profile = {
   suspended: boolean;
 };
 
-type Tab = "home" | "upload";
+type Tab = "home" | "upload" | "content";
 
 function Logo() {
   return (
@@ -141,7 +142,11 @@ function Message(props: { title: string; text: string }) {
   );
 }
 
-function Home(props: { profile: Profile; onUpload: () => void }) {
+function Home(props: {
+  profile: Profile;
+  onUpload: () => void;
+  onContent: () => void;
+}) {
   const p = props.profile;
   const name = p.display_name || p.username;
   const badge =
@@ -163,16 +168,24 @@ function Home(props: { profile: Profile; onUpload: () => void }) {
             {badge}
           </div>
         </div>
-        <button
-          onClick={props.onUpload}
-          className="w-full rounded-xl bg-white py-3 font-semibold text-black"
-        >
-          {t("Envoyer un titre", "Upload a track")}
-        </button>
+        <div className="space-y-3">
+          <button
+            onClick={props.onUpload}
+            className="w-full rounded-xl bg-white py-3 font-semibold text-black"
+          >
+            {t("Envoyer un titre ou un album", "Upload a track or album")}
+          </button>
+          <button
+            onClick={props.onContent}
+            className="w-full rounded-xl border border-neutral-700 py-3 font-semibold"
+          >
+            {t("Mes contenus", "My content")}
+          </button>
+        </div>
         <p className="text-center text-neutral-400">
           {t(
-            "Bientôt : albums, premières, lives, statistiques.",
-            "Coming soon: albums, premieres, lives, stats."
+            "Bientôt : premières, lives, statistiques.",
+            "Coming soon: premieres, lives, stats."
           )}
         </p>
       </div>
@@ -190,6 +203,7 @@ function NavBar(props: { tab: Tab; onTab: (t: Tab) => void }) {
   const items: { id: Tab; label: string }[] = [
     { id: "home", label: t("Accueil", "Home") },
     { id: "upload", label: t("Envoyer", "Upload") },
+    { id: "content", label: t("Contenus", "Content") },
   ];
   return (
     <nav
@@ -304,11 +318,15 @@ export default function App() {
 
   return (
     <>
-      {tab === "home" ? (
-        <Home profile={profile} onUpload={() => setTab("upload")} />
-      ) : (
-        <Upload />
+      {tab === "home" && (
+        <Home
+          profile={profile}
+          onUpload={() => setTab("upload")}
+          onContent={() => setTab("content")}
+        />
       )}
+      {tab === "upload" && <Upload />}
+      {tab === "content" && <MyContent />}
       <NavBar tab={tab} onTab={setTab} />
     </>
   );
