@@ -1,121 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { fr, t } from "./lang";
+import UploadAlbum from "./UploadAlbum";
+import {
+  AUDIO_TYPES,
+  MAX_AUDIO,
+  audioDuration,
+  field,
+  licenses,
+  mb,
+  putFile,
+  squareCover,
+  techDetail,
+} from "./uploadTools";
 
 type Genre = { id: string; name_fr: string; name_en: string };
 
-const MAX_AUDIO = 50 * 1024 * 1024;
-const AUDIO_TYPES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac"];
-
-const licenses = [
-  { id: "all_rights", fr: "Tous droits réservés", en: "All rights reserved" },
-  { id: "cc_by", fr: "Creative Commons BY", en: "Creative Commons BY" },
-  { id: "cc_by_sa", fr: "Creative Commons BY-SA", en: "Creative Commons BY-SA" },
-  { id: "cc_by_nc", fr: "Creative Commons BY-NC", en: "Creative Commons BY-NC" },
-  { id: "public_domain", fr: "Domaine public", en: "Public domain" },
-  { id: "other", fr: "Autre", en: "Other" },
-];
-
-function audioDuration(file: File): Promise<number | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const a = new Audio();
-    a.preload = "metadata";
-    a.onloadedmetadata = () => {
-      const d = Number.isFinite(a.duration) ? Math.round(a.duration) : null;
-      URL.revokeObjectURL(url);
-      resolve(d);
-    };
-    a.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-    a.src = url;
-  });
-}
-
-function loadImage(file: Blob): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("image"));
-    };
-    img.src = url;
-  });
-}
-
-async function squareCover(file: File): Promise<Blob> {
-  const img = await loadImage(file);
-  const s = Math.min(img.naturalWidth, img.naturalHeight);
-  const out = Math.min(s, 1000);
-  const c = document.createElement("canvas");
-  c.width = out;
-  c.height = out;
-  const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("canvas");
-  ctx.drawImage(
-    img,
-    (img.naturalWidth - s) / 2,
-    (img.naturalHeight - s) / 2,
-    s,
-    s,
-    0,
-    0,
-    out,
-    out
-  );
-  return new Promise((resolve, reject) =>
-    c.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/webp", 0.88)
-  );
-}
-
-function putFile(
-  url: string,
-  file: File,
-  onProgress: (pct: number) => void
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error("r2_put_" + xhr.status));
-    };
-    xhr.onerror = () => reject(new Error("r2_network"));
-    xhr.ontimeout = () => reject(new Error("r2_timeout"));
-    xhr.send(file);
-  });
-}
-
-function techDetail(err: unknown): string {
-  const e = err as {
-    message?: string;
-    code?: string;
-    details?: string;
-    hint?: string;
-    statusCode?: string | number;
-  };
-  return [e?.code, e?.statusCode, e?.message, e?.details, e?.hint]
-    .filter((v) => v !== undefined && v !== null && String(v).trim() !== "")
-    .map((v) => String(v))
-    .join(" | ")
-    .slice(0, 300);
-}
-
-const field =
-  "w-full rounded-xl bg-[#121212] border border-neutral-800 px-4 py-3 text-white outline-none focus:border-white";
-
-export default function Upload() {
+function UploadSingle() {
   const [genres, setGenres] = useState<Genre[]>([]);
   const [audio, setAudio] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
@@ -151,18 +52,6 @@ export default function Upload() {
       if (coverUrl) URL.revokeObjectURL(coverUrl);
     };
   }, [coverUrl]);
-
-  useEffect(() => {
-    const stop = (e: DragEvent) => e.preventDefault();
-    window.addEventListener("dragover", stop);
-    window.addEventListener("drop", stop);
-    return () => {
-      window.removeEventListener("dragover", stop);
-      window.removeEventListener("drop", stop);
-    };
-  }, []);
-
-  const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
 
   function takeAudio(f: File) {
     if (!AUDIO_TYPES.includes(f.type)) {
@@ -325,9 +214,7 @@ export default function Upload() {
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-5 p-6 pb-28">
-      <h1 className="text-2xl font-bold">{t("Envoyer un titre", "Upload a track")}</h1>
-
+    <div className="space-y-5">
       <input
         ref={audioInput}
         type="file"
@@ -511,6 +398,29 @@ export default function Upload() {
       >
         {busy ? "…" : t("Publier", "Publish")}
       </button>
+    </div>
+  );
+}
+
+export default function Upload() {
+  const [mode, setMode] = useState<"single" | "album">("single");
+
+  const tabClass = (active: boolean) =>
+    "flex-1 rounded-lg py-2 text-sm font-semibold " +
+    (active ? "bg-white text-black" : "text-neutral-300");
+
+  return (
+    <div className="mx-auto max-w-md space-y-5 p-6 pb-28">
+      <h1 className="text-2xl font-bold">{t("Envoyer", "Upload")}</h1>
+      <div className="flex gap-1 rounded-xl bg-[#121212] p-1">
+        <button className={tabClass(mode === "single")} onClick={() => setMode("single")}>
+          {t("Un titre", "Single track")}
+        </button>
+        <button className={tabClass(mode === "album")} onClick={() => setMode("album")}>
+          {t("Un album", "Album")}
+        </button>
+      </div>
+      {mode === "single" ? <UploadSingle /> : <UploadAlbum />}
     </div>
   );
 }
