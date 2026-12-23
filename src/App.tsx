@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import { t } from "./lang";
 import Upload from "./Upload";
 import MyContent from "./MyContent";
+import MyLives from "./MyLives";
 
 type Profile = {
   username: string;
@@ -13,7 +14,7 @@ type Profile = {
   suspended: boolean;
 };
 
-type Tab = "home" | "upload" | "content";
+type Tab = "home" | "upload" | "content" | "lives";
 
 function Logo() {
   return (
@@ -146,6 +147,7 @@ function Home(props: {
   profile: Profile;
   onUpload: () => void;
   onContent: () => void;
+  onLives: () => void;
 }) {
   const p = props.profile;
   const name = p.display_name || p.username;
@@ -181,11 +183,17 @@ function Home(props: {
           >
             {t("Mes contenus", "My content")}
           </button>
+          <button
+            onClick={props.onLives}
+            className="w-full rounded-xl border border-neutral-700 py-3 font-semibold"
+          >
+            {t("Mes lives (Lynes et Sets)", "My lives (Lynes and Sets)")}
+          </button>
         </div>
         <p className="text-center text-neutral-400">
           {t(
-            "Bientôt : premières, lives, statistiques.",
-            "Coming soon: premieres, lives, stats."
+            "Bientôt : premières, statistiques.",
+            "Coming soon: premieres, stats."
           )}
         </p>
       </div>
@@ -204,6 +212,7 @@ function NavBar(props: { tab: Tab; onTab: (t: Tab) => void }) {
     { id: "home", label: t("Accueil", "Home") },
     { id: "upload", label: t("Envoyer", "Upload") },
     { id: "content", label: t("Contenus", "Content") },
+    { id: "lives", label: t("Lives", "Lives") },
   ];
   return (
     <nav
@@ -323,10 +332,12 @@ export default function App() {
           profile={profile}
           onUpload={() => setTab("upload")}
           onContent={() => setTab("content")}
+          onLives={() => setTab("lives")}
         />
       )}
       {tab === "upload" && <Upload />}
       {tab === "content" && <MyContent />}
+      {tab === "lives" && <MyLives verified={profile.verification === "verified"} />}
       <NavBar tab={tab} onTab={setTab} />
     </>
   );
