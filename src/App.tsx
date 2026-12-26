@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import { t } from "./lang";
 import Upload from "./Upload";
 import MyContent from "./MyContent";
+import MyPremieres from "./MyPremieres";
 import MyLives from "./MyLives";
 
 type Profile = {
@@ -181,7 +182,7 @@ function Home(props: {
             onClick={props.onContent}
             className="w-full rounded-xl border border-neutral-700 py-3 font-semibold"
           >
-            {t("Mes contenus", "My content")}
+            {t("Mes contenus et premières", "My content and premieres")}
           </button>
           <button
             onClick={props.onLives}
@@ -191,10 +192,7 @@ function Home(props: {
           </button>
         </div>
         <p className="text-center text-neutral-400">
-          {t(
-            "Bientôt : premières, statistiques.",
-            "Coming soon: premieres, stats."
-          )}
+          {t("Bientôt : statistiques.", "Coming soon: stats.")}
         </p>
       </div>
       <button
@@ -204,6 +202,43 @@ function Home(props: {
         {t("Se déconnecter", "Sign out")}
       </button>
     </div>
+  );
+}
+
+function ContentTabs() {
+  const [sub, setSub] = useState<"releases" | "premieres">("releases");
+
+  const tabClass = (active: boolean) =>
+    "flex-1 rounded-lg py-2 text-sm font-semibold " +
+    (active ? "bg-white text-black" : "text-neutral-300");
+
+  return (
+    <>
+      <div className="mx-auto max-w-md px-6 pt-6">
+        <div className="flex gap-1 rounded-xl bg-[#121212] p-1">
+          <button
+            className={tabClass(sub === "releases")}
+            onClick={() => setSub("releases")}
+          >
+            {t("Sorties", "Releases")}
+          </button>
+          <button
+            className={tabClass(sub === "premieres")}
+            onClick={() => setSub("premieres")}
+          >
+            {t("Premières", "Premieres")}
+          </button>
+        </div>
+      </div>
+      {sub === "releases" ? (
+        <MyContent />
+      ) : (
+        <div className="mx-auto max-w-md space-y-4 p-6 pb-28">
+          <h1 className="text-2xl font-bold">{t("Mes premières", "My premieres")}</h1>
+          <MyPremieres />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -336,7 +371,7 @@ export default function App() {
         />
       )}
       {tab === "upload" && <Upload />}
-      {tab === "content" && <MyContent />}
+      {tab === "content" && <ContentTabs />}
       {tab === "lives" && <MyLives verified={profile.verification === "verified"} />}
       <NavBar tab={tab} onTab={setTab} />
     </>
