@@ -43,10 +43,10 @@ const fmt = (iso: string) =>
 const kindName = (k: Ev["kind"]) => (k === "lyne" ? "Lyne" : "Set");
 
 function statusName(s: Ev["status"]): string {
-  if (s === "scheduled") return t("programmé", "scheduled");
+  if (s === "scheduled") return t("programmée", "scheduled");
   if (s === "live") return t("en cours", "live now");
-  if (s === "ended") return t("terminé", "ended");
-  return t("annulé", "cancelled");
+  if (s === "ended") return t("terminée", "ended");
+  return t("annulée", "cancelled");
 }
 
 function coverUrl(path: string | null): string | null {
@@ -178,7 +178,7 @@ export default function MyPremieres() {
       }
       setMsg(
         eventId
-          ? t("Live réservé ✓", "Live reserved ✓")
+          ? t("Lyne réservée ✓", "Lyne reserved ✓")
           : t("Réservation retirée ✓", "Reservation removed ✓")
       );
       setPicking(null);
@@ -186,12 +186,17 @@ export default function MyPremieres() {
     } catch (err) {
       const text = String((err as { message?: string })?.message ?? "");
       setError(
-        text.includes("event_not_found")
+        text.includes("not_a_lyne")
           ? t(
-              "Ce live n'est plus disponible (lancé ou annulé).",
-              "This live is no longer available (started or cancelled)."
+              "Les premières se réservent sur une Lyne. Un Set est fait pour les rencontres et les shows.",
+              "Premieres are reserved on a Lyne. A Set is for shows and meetups."
             )
-          : t("Action impossible.", "Action failed.") + `\n[${techDetail(err)}]`
+          : text.includes("event_not_found")
+            ? t(
+                "Cette Lyne n'est plus disponible (lancée ou annulée).",
+                "This Lyne is no longer available (started or cancelled)."
+              )
+            : t("Action impossible.", "Action failed.") + `\n[${techDetail(err)}]`
       );
     }
     await load();
@@ -257,7 +262,7 @@ export default function MyPremieres() {
   const releases = build(rows);
   const evById = new Map(events.map((x) => [x.id, x]));
   const choices = events
-    .filter((x) => x.status === "scheduled")
+    .filter((x) => x.status === "scheduled" && x.kind === "lyne")
     .sort((a, b) => (a.starts_at < b.starts_at ? -1 : 1));
 
   return (
@@ -303,16 +308,18 @@ export default function MyPremieres() {
                   🎉 {kindName(ev.kind)} « {ev.title} » · {fmt(ev.starts_at)} ·{" "}
                   {statusName(ev.status)}
                   {ev.status === "cancelled"
-                    ? ` — ${t("choisis un autre live", "pick another live")}`
+                    ? ` — ${t("choisis une autre Lyne", "pick another Lyne")}`
                     : ev.status === "ended"
                       ? ` — ${t("pas encore publiée", "not published yet")}`
-                      : ""}
+                      : ev.kind === "set"
+                        ? ` — ${t("un Set ne reçoit pas de première : choisis une Lyne", "a Set can't hold a premiere: pick a Lyne")}`
+                        : ""}
                 </span>
               ) : (
                 <span className="text-neutral-400">
                   {t(
-                    "Aucun live réservé : utilisable dans n'importe lequel de tes lives.",
-                    "No live reserved: usable in any of your lives."
+                    "Aucune Lyne réservée : utilisable dans n'importe lequel de tes lives.",
+                    "No Lyne reserved: usable in any of your lives."
                   )}
                 </span>
               )}
@@ -330,10 +337,10 @@ export default function MyPremieres() {
                 className="rounded-lg border border-neutral-700 px-3 py-2 text-sm disabled:opacity-50"
                 onClick={() => {
                   setPicking(picking === rel.key ? null : rel.key);
-                  setPick(rel.eventId ?? "");
+                  setPick(ev && ev.kind === "lyne" ? ev.id : "");
                 }}
               >
-                {rel.eventId ? t("Changer le live", "Change live") : t("Réserver un live", "Reserve a live")}
+                {rel.eventId ? t("Changer la Lyne", "Change Lyne") : t("Réserver une Lyne", "Reserve a Lyne")}
               </button>
               {confirmPublish === rel.key ? (
                 <>
@@ -412,18 +419,18 @@ export default function MyPremieres() {
                   disabled={busy}
                   onChange={(e) => setPick(e.target.value)}
                 >
-                  <option value="">{t("Aucun live", "No live")}</option>
+                  <option value="">{t("Aucune Lyne", "No Lyne")}</option>
                   {choices.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {kindName(c.kind)} · {c.title} · {fmt(c.starts_at)}
+                      {c.title} · {fmt(c.starts_at)}
                     </option>
                   ))}
                 </select>
                 {choices.length === 0 && (
                   <p className="text-xs text-neutral-400">
                     {t(
-                      "Aucun live programmé. Programme-en un dans l'onglet Lives.",
-                      "No scheduled live. Schedule one in the Lives tab."
+                      "Aucune Lyne programmée. Programme-en une dans l'onglet Lives (choisis le type Lyne).",
+                      "No scheduled Lyne. Schedule one in the Lives tab (pick the Lyne type)."
                     )}
                   </p>
                 )}
@@ -433,7 +440,7 @@ export default function MyPremieres() {
                   onClick={() => attach(rel, pick || null)}
                 >
                   {pick
-                    ? t("Réserver ce live", "Reserve this live")
+                    ? t("Réserver cette Lyne", "Reserve this Lyne")
                     : t("Retirer la réservation", "Remove reservation")}
                 </button>
               </div>
