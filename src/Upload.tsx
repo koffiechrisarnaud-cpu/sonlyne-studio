@@ -13,10 +13,18 @@ import {
   squareCover,
   techDetail,
 } from "./uploadTools";
+import PremiereOption, {
+  cancelLive,
+  checkPremiere,
+  createLyne,
+  initialPremiere,
+  premiereError,
+} from "./PremiereOption";
+import type { PremiereState } from "./PremiereOption";
 
 type Genre = { id: string; name_fr: string; name_en: string };
 
-function UploadSingle() {
+function UploadSingle({ verified }: { verified: boolean }) {
   const [genres, setGenres] = useState<Genre[]>([]);
   const [audio, setAudio] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
@@ -27,6 +35,8 @@ function UploadSingle() {
   const [license, setLicense] = useState("all_rights");
   const [download, setDownload] = useState(false);
   const [rights, setRights] = useState(false);
+  const [prem, setPrem] = useState<PremiereState>({ ...initialPremiere });
+  const [reloadKey, setReloadKey] = useState(0);
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -117,6 +127,7 @@ function UploadSingle() {
     setLicense("all_rights");
     setDownload(false);
     setRights(false);
+    setPrem({ ...initialPremiere });
     setProgress(0);
   }
 
@@ -132,9 +143,17 @@ function UploadSingle() {
       );
     }
 
+    const isPremiere = verified && prem.on;
+    if (isPremiere) {
+      const bad = checkPremiere(prem);
+      if (bad) return setError(bad);
+    }
+
     setBusy(true);
     setProgress(0);
     let coverPath: string | null = null;
+    let insertedId: string | null = null;
+    let createdEvent: string | null = null;
     let wake: WakeLockSentinel | null = null;
     try {
       wake = (await navigator.wakeLock?.request("screen")) ?? null;
@@ -169,39 +188,79 @@ function UploadSingle() {
       await putFile(url, audio, setProgress);
       setProgress(100);
 
+      let targetEvent: string | null = prem.eventId || null;
+      if (isPremiere && prem.newLyne) {
+        setMsg(t("Programmation de la Lyne…", "Scheduling the Lyne…"));
+        targetEvent = await createLyne(prem);
+        createdEvent = targetEvent;
+      }
+
       setMsg(t("Enregistrement…", "Saving…"));
       const duration = await audioDuration(audio);
-      const { error: ie } = await supabase.from("tracks").insert({
-        kind: "music",
-        title: title.trim(),
-        genre_id: genre,
-        audio_path: key,
-        storage: "r2",
-        cover_path: coverPath,
-        duration_seconds: duration,
-        license,
-        consent_rights: true,
-        allow_download: download,
-        status: "published",
-        premiere: false,
-        series_title: null,
-        episode_no: null,
-        description: desc.trim() || null,
-      });
-      if (ie) throw ie;
+      const { data: inserted, error: ie } = await supabase
+        .from("tracks")
+        .insert({
+          kind: "music",
+          title: title.trim(),
+          genre_id: genre,
+          audio_path: key,
+          storage: "r2",
+          cover_path: coverPath,
+          duration_seconds: duration,
+          license,
+          consent_rights: true,
+          allow_download: download,
+          status: isPremiere ? "hidden" : "published",
+          premiere: isPremiere,
+          series_title: null,
+          episode_no: null,
+          description: desc.trim() || null,
+        })
+        .select("id")
+        .single();
+      if (ie || !inserted) throw ie ?? new Error("insert");
+      insertedId = inserted.id as string;
 
-      setMsg(t("Titre publié ✓", "Track published ✓"));
+      if (isPremiere && targetEvent) {
+        const { error: ea } = await supabase.rpc("premiere_attach", {
+          p_track: insertedId,
+          p_event: targetEvent,
+        });
+        if (ea) throw ea;
+      }
+
+      setMsg(
+        isPremiere
+          ? targetEvent
+            ? t(
+                "Première réservée pour ta Lyne ✓ Le titre reste caché jusque-là.",
+                "Premiere reserved for your Lyne ✓ The track stays hidden until then."
+              )
+            : t(
+                "Première enregistrée ✓ Utilisable dans n'importe lequel de tes lives. Réserve une Lyne dans Contenus, Premières.",
+                "Premiere saved ✓ Usable in any of your lives. Reserve a Lyne in Content, Premieres."
+              )
+          : t("Titre publié ✓", "Track published ✓")
+      );
       reset();
+      setReloadKey((k) => k + 1);
     } catch (err) {
+      if (insertedId) await supabase.from("tracks").delete().eq("id", insertedId);
       if (coverPath) await supabase.storage.from("covers").remove([coverPath]);
+      if (createdEvent) {
+        await cancelLive(createdEvent);
+        setReloadKey((k) => k + 1);
+      }
       setMsg("");
       setProgress(0);
+      const known = premiereError(err);
       const detail = techDetail(err);
       setError(
-        t(
-          "Échec de l'envoi : rien n'a été publié. Vérifie le fichier et ta connexion, puis réessaie.",
-          "Upload failed: nothing was published. Check the file and your connection, then try again."
-        ) + (detail ? `\n[${detail}]` : "")
+        known ||
+          t(
+            "Échec de l'envoi : rien n'a été publié. Vérifie le fichier et ta connexion, puis réessaie.",
+            "Upload failed: nothing was published. Check the file and your connection, then try again."
+          ) + (detail ? `\n[${detail}]` : "")
       );
     } finally {
       try {
@@ -358,6 +417,14 @@ function UploadSingle() {
         {t("Autoriser le téléchargement", "Allow download")}
       </label>
 
+      <PremiereOption
+        verified={verified}
+        value={prem}
+        onChange={setPrem}
+        disabled={busy}
+        reloadKey={reloadKey}
+      />
+
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
@@ -396,13 +463,17 @@ function UploadSingle() {
         onClick={submit}
         className="w-full rounded-xl bg-white py-3 font-semibold text-black disabled:opacity-50"
       >
-        {busy ? "…" : t("Publier", "Publish")}
+        {busy
+          ? "…"
+          : verified && prem.on
+            ? t("Enregistrer la première", "Save premiere")
+            : t("Publier", "Publish")}
       </button>
     </div>
   );
 }
 
-export default function Upload() {
+export default function Upload({ verified = false }: { verified?: boolean }) {
   const [mode, setMode] = useState<"single" | "album">("single");
 
   const tabClass = (active: boolean) =>
@@ -420,7 +491,11 @@ export default function Upload() {
           {t("Un album", "Album")}
         </button>
       </div>
-      {mode === "single" ? <UploadSingle /> : <UploadAlbum />}
+      {mode === "single" ? (
+        <UploadSingle verified={verified} />
+      ) : (
+        <UploadAlbum verified={verified} />
+      )}
     </div>
   );
 }
