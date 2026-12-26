@@ -360,6 +360,8 @@ export default function App() {
     );
   }
 
+  const verified = profile.verification === "verified";
+
   return (
     <>
       {tab === "home" && (
@@ -370,9 +372,9 @@ export default function App() {
           onLives={() => setTab("lives")}
         />
       )}
-      {tab === "upload" && <Upload />}
+      {tab === "upload" && <Upload verified={verified} />}
       {tab === "content" && <ContentTabs />}
-      {tab === "lives" && <MyLives verified={profile.verification === "verified"} />}
+      {tab === "lives" && <MyLives verified={verified} />}
       <NavBar tab={tab} onTab={setTab} />
     </>
   );
