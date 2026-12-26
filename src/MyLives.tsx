@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { fr, t } from "./lang";
 import { field, techDetail } from "./uploadTools";
+import SetlistEditor from "./SetlistEditor";
 
 type Kind = "lyne" | "set";
 type Status = "scheduled" | "live" | "ended" | "cancelled";
@@ -59,6 +60,8 @@ function errorText(err: unknown): string {
 export default function MyLives({ verified }: { verified: boolean }) {
   const [events, setEvents] = useState<Ev[] | null>(null);
   const [premieres, setPremieres] = useState<Record<string, number>>({});
+  const [setlists, setSetlists] = useState<Record<string, number>>({});
+  const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<Kind>("lyne");
   const [when, setWhen] = useState("");
@@ -95,6 +98,16 @@ export default function MyLives({ verified }: { verified: boolean }) {
       counts[id] = (counts[id] ?? 0) + 1;
     }
     setPremieres(counts);
+
+    const { data: sl } = await supabase
+      .from("live_event_tracks")
+      .select("event_id");
+    const sc: Record<string, number> = {};
+    for (const r of sl ?? []) {
+      const id = (r as { event_id: string }).event_id;
+      sc[id] = (sc[id] ?? 0) + 1;
+    }
+    setSetlists(sc);
   }, []);
 
   useEffect(() => {
@@ -212,6 +225,16 @@ export default function MyLives({ verified }: { verified: boolean }) {
       </div>
     ) : null;
 
+  const setlistLine = (id: string) =>
+    setlists[id] ? (
+      <div className="text-xs text-neutral-400">
+        {t(
+          `Programme musical : ${setlists[id]} titre(s)`,
+          `Music program: ${setlists[id]} track(s)`
+        )}
+      </div>
+    ) : null;
+
   const tabClass = (active: boolean) =>
     "flex-1 rounded-lg py-2 text-sm font-semibold " +
     (active ? "bg-white text-black" : "text-neutral-300");
@@ -244,6 +267,7 @@ export default function MyLives({ verified }: { verified: boolean }) {
                 <span className="font-semibold">{ev.title}</span>
               </div>
               {premiereLine(ev.id)}
+              {setlistLine(ev.id)}
               <a
                 href="https://sonlyne.vercel.app"
                 target="_blank"
@@ -274,8 +298,8 @@ export default function MyLives({ verified }: { verified: boolean }) {
                 "Lyne: release live, first listen of a new track or album."
               )
             : t(
-                "Set : rencontre avec ta communauté (showcase, freestyle, Q&A, démos).",
-                "Set: meet your community (showcase, freestyle, Q&A, demos)."
+                "Set : show, mini-concert ou rencontre avec ta communauté (showcase, freestyle, Q&A, démos).",
+                "Set: show, mini-concert or meetup with your community (showcase, freestyle, Q&A, demos)."
               )}
         </p>
         <input
@@ -325,6 +349,7 @@ export default function MyLives({ verified }: { verified: boolean }) {
                 {late ? ` · ${t("À lancer", "Ready to start")}` : ""}
               </div>
               {premiereLine(ev.id)}
+              {setlistLine(ev.id)}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   disabled={busy || !verified}
@@ -332,6 +357,13 @@ export default function MyLives({ verified }: { verified: boolean }) {
                   className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
                 >
                   {t("Lancer maintenant", "Start now")}
+                </button>
+                <button
+                  disabled={busy || !verified}
+                  onClick={() => setEditing(editing === ev.id ? null : ev.id)}
+                  className="rounded-lg border border-neutral-700 px-3 py-2 text-sm disabled:opacity-50"
+                >
+                  {t("Programme musical", "Music program")}
                 </button>
                 {confirm === ev.id ? (
                   <>
@@ -359,6 +391,15 @@ export default function MyLives({ verified }: { verified: boolean }) {
                   </button>
                 )}
               </div>
+              {editing === ev.id && (
+                <SetlistEditor
+                  eventId={ev.id}
+                  onClose={() => {
+                    setEditing(null);
+                    load();
+                  }}
+                />
+              )}
             </div>
           );
         })}
